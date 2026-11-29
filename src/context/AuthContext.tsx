@@ -22,7 +22,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** Délai de GET /me au lancement quand aucun compte n'est enregistré (l'écran de démarrage attend). */
-const STARTUP_TIMEOUT_MS = 8_000;
+const STARTUP_TIMEOUT_MS = 6_000; // par tentative (3 tentatives)
 
 function deviceName(): string {
   const name = Constants.deviceName;

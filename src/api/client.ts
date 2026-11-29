@@ -87,16 +87,65 @@ type RequestOptions = {
   token?: string | null;
   body?: unknown;
   signal?: AbortSignal;
-  /** Délai maximal de la requête (corps compris), en millisecondes. */
+  /** Délai maximal d'une tentative (corps compris), en millisecondes. */
   timeoutMs?: number;
+  /** Nombre de tentatives en cas d'erreur réseau ou de délai dépassé (GET : 3, POST : 1). */
+  attempts?: number;
 };
 
-const DEFAULT_TIMEOUT_MS = 20_000;
+// Certains réseaux laissent une connexion bloquée avant même la poignée de main TCP (constaté sur
+// une box : environ 1 connexion sur 4, quel que soit le site). Une nouvelle connexion passe presque
+// toujours : mieux vaut un délai court et quelques tentatives qu'un long délai unique.
+const GET_TIMEOUT_MS = 10_000;
+const POST_TIMEOUT_MS = 20_000;
+const GET_ATTEMPTS = 3;
 
-async function request<T>(
+/** Attente annulable par `signal`. */
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    signal?.addEventListener('abort', onAbort);
+  });
+}
+
+function abortError(): Error {
+  const e = new Error('Requête annulée');
+  e.name = 'AbortError';
+  return e;
+}
+
+/**
+ * Requête avec nouvelles tentatives. Seules les erreurs réseau et les délais dépassés sont retentés,
+ * jamais une réponse du serveur (401, 429…). Un POST n'est pas retenté par défaut : la requête a pu
+ * arriver au serveur avant la coupure (connexion, déconnexion).
+ */
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const isGet = (options.method ?? 'GET') === 'GET';
+  const attempts = Math.max(1, options.attempts ?? (isGet ? GET_ATTEMPTS : 1));
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await requestOnce<T>(path, options);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.isNetworkError) || attempt >= attempts) throw e;
+      console.warn(`API ${path} : tentative ${attempt}/${attempts} échouée (${e.message}), nouvelle tentative`);
+      await wait(500 * attempt, options.signal);
+    }
+  }
+}
+
+async function requestOnce<T>(
   path: string,
-  { method = 'GET', token, body, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions = {},
+  { method = 'GET', token, body, signal, timeoutMs }: RequestOptions,
 ): Promise<T> {
+  timeoutMs ??= method === 'GET' ? GET_TIMEOUT_MS : POST_TIMEOUT_MS;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
