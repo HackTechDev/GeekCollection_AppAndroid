@@ -109,7 +109,7 @@ echo $ANDROID_HOME && adb --version && java -version && adb devices
 Une fois le SDK prêt, l'application se crée et se lance sur le téléphone avec :
 
 ```bash
-cd /home/util01/GEEKCOLLECTION/geekcollection_app
+cd /home/util01/GEEKCOLLECTION/geekcollection_app_android
 npx expo run:android
 ```
 

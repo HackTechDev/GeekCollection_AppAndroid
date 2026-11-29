@@ -4,7 +4,7 @@ import type { LibraryItem } from '../api/client';
 export function normalize(text: string): string {
   return text
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[̀-ͯ]/g, '') // accents détachés par NFD (diacritiques combinants)
     .toLowerCase()
     .trim();
 }

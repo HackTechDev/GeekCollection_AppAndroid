@@ -107,7 +107,7 @@ export default function LoginScreen() {
             <Text style={styles.link} onPress={() => Linking.openURL('https://geekcollection.metalhorreur.fr/')}>
               geekcollection.metalhorreur.fr
             </Text>
-            . Le mot de passe n'est pas enregistré sur le téléphone.
+            {". Le mot de passe n'est pas enregistré sur le téléphone."}
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -35,6 +35,8 @@ const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
 ];
 
 const ROW_HEIGHT = 112;
+// Hauteur fixe du compteur affiché en tête de liste, pour que getItemLayout tombe juste.
+const HEADER_HEIGHT = 34;
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
 function compare(a: LibraryItem, b: LibraryItem, sort: SortKey): number {
@@ -184,7 +186,7 @@ export default function LibraryScreen() {
           data={visible}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderItem}
-          getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index })}
+          getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: HEADER_HEIGHT + ROW_HEIGHT * index, index })}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           initialNumToRender={12}
@@ -216,7 +218,7 @@ export default function LibraryScreen() {
 const LibraryRow = memo(function LibraryRow({ item }: { item: LibraryItem }) {
   const movie = item.movie;
   const subtitle = [movie?.year, movie?.directors.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
-  const showOriginal = movie && movie.original_title && movie.original_title !== movie.title;
+  const showOriginal = !!movie?.original_title && movie.original_title !== movie.title;
 
   return (
     <Pressable
@@ -277,7 +279,15 @@ const styles = StyleSheet.create({
   chips: { gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
   banner: { backgroundColor: colors.loanedSoft, paddingHorizontal: 14, paddingVertical: 8 },
   bannerText: { color: '#92400e', fontSize: 13 },
-  count: { fontSize: 13, color: colors.textMuted, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 },
+  count: {
+    height: HEADER_HEIGHT,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
   center: { alignItems: 'center', justifyContent: 'center', padding: 40, gap: 12, flexGrow: 1 },
   emptyIcon: { fontSize: 40 },
   muted: { color: colors.textMuted, fontSize: 15, textAlign: 'center' },

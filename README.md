@@ -57,6 +57,10 @@ npm run android
 npm run android:release
 ```
 
+Le plus simple pour la version autonome : `./install_on_phone.sh` compile l'APK, le transfère sur
+le téléphone, l'installe et lance l'application (`--no-build` pour réinstaller l'APK déjà compilé,
+`--wifi IP:PORT` pour le débogage sans fil, `--help` pour le reste).
+
 Ou compiler l'APK puis l'installer à la main :
 
 ```bash

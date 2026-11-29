@@ -1,6 +1,6 @@
 /**
  * Client de l'API Geek Collection v1 (lecture seule).
- * Documentation : /home/util01/GEEKCOLLECTION/geekcollection/API.md
+ * Documentation : ../geekcollection/API.md (dépôt du site, à côté de celui-ci)
  */
 
 export const API_BASE_URL = 'https://geekcollection.metalhorreur.fr/api/v1';
@@ -87,33 +87,58 @@ type RequestOptions = {
   token?: string | null;
   body?: unknown;
   signal?: AbortSignal;
+  /** Délai maximal de la requête (corps compris), en millisecondes. */
+  timeoutMs?: number;
 };
 
-async function request<T>(path: string, { method = 'GET', token, body, signal }: RequestOptions = {}): Promise<T> {
+const DEFAULT_TIMEOUT_MS = 20_000;
+
+async function request<T>(
+  path: string,
+  { method = 'GET', token, body, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions = {},
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
+  // Contrôleur interne : annulé par l'appelant (`signal`) ou par le délai maximal.
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const onAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', onAbort);
+
   let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
-    });
-  } catch (e) {
-    if (e instanceof Error && e.name === 'AbortError') throw e;
-    throw new ApiError('network_error', 'Impossible de joindre Geek Collection. Vérifie ta connexion.', 0);
-  }
-
-  if (response.status === 204) return undefined as T;
-
   let data: any = null;
   try {
-    data = await response.json();
-  } catch {
-    // corps vide ou non JSON
+    try {
+      response = await fetch(`${API_BASE_URL}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (response.status === 204) return undefined as T;
+      try {
+        data = await response.json();
+      } catch (e) {
+        if (controller.signal.aborted) throw e;
+        // corps vide ou non JSON
+      }
+    } catch (e) {
+      if (timedOut) {
+        throw new ApiError('network_error', 'Geek Collection ne répond pas. Vérifie ta connexion.', 0);
+      }
+      if (signal?.aborted || (e instanceof Error && e.name === 'AbortError')) throw e;
+      throw new ApiError('network_error', 'Impossible de joindre Geek Collection. Vérifie ta connexion.', 0);
+    }
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
   }
 
   if (!response.ok) {
@@ -136,8 +161,8 @@ export function login(email: string, password: string, deviceName: string) {
   });
 }
 
-export function fetchMe(token: string) {
-  return request<{ user: Account }>('/me', { token });
+export function fetchMe(token: string, timeoutMs?: number) {
+  return request<{ user: Account }>('/me', { token, timeoutMs });
 }
 
 export function logout(token: string) {
@@ -160,12 +185,18 @@ export function fetchLibraryPage(token: string, query: LibraryQuery = {}, signal
   return request<LibraryPage>(`/library?${params.toString()}`, { token, signal });
 }
 
-/** Charge toute la bibliothèque, page par page (100 exemplaires par page). */
+/**
+ * Charge toute la bibliothèque, page par page (100 exemplaires par page).
+ * Un ajout sur le site pendant le chargement décale les pages : un exemplaire peut alors revenir
+ * deux fois, d'où le dédoublonnage par identifiant (la première occurrence est gardée).
+ */
 export async function fetchWholeLibrary(token: string, signal?: AbortSignal): Promise<LibraryItem[]> {
-  const items: LibraryItem[] = [];
+  const items = new Map<number, LibraryItem>();
   for (let page = 1; ; page++) {
     const data = await fetchLibraryPage(token, { sort: 'added', order: 'desc', limit: 100, page }, signal);
-    items.push(...data.items);
-    if (page >= data.pages) return items;
+    for (const item of data.items) {
+      if (!items.has(item.id)) items.set(item.id, item);
+    }
+    if (page >= data.pages) return [...items.values()];
   }
 }

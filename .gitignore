@@ -43,3 +43,6 @@ yarn-error.*
 # Projets natifs générés par « npx expo prebuild »
 /android
 /ios
+
+# Notes locales de session Claude Code
+/claude_task.md

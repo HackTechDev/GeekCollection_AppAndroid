@@ -26,7 +26,7 @@ export default function ItemScreen() {
     return (
       <View style={styles.center}>
         <Stack.Screen options={{ title: 'Introuvable' }} />
-        <Text style={styles.muted}>Cet exemplaire n'est plus dans la bibliothèque.</Text>
+        <Text style={styles.muted}>{"Cet exemplaire n'est plus dans la bibliothèque."}</Text>
       </View>
     );
   }
@@ -48,7 +48,9 @@ export default function ItemScreen() {
       </View>
 
       <Text style={styles.title}>{title}</Text>
-      {movie && movie.original_title !== movie.title && <Text style={styles.original}>{movie.original_title}</Text>}
+      {!!movie?.original_title && movie.original_title !== movie.title && (
+        <Text style={styles.original}>{movie.original_title}</Text>
+      )}
 
       <View style={styles.badges}>
         {movie?.work_type_label && movie.work_type !== 'movie' && (

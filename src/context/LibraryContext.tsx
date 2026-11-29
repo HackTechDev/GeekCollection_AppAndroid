@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ApiError, fetchWholeLibrary, type LibraryItem } from '../api/client';
-import { readLibraryCache, writeLibraryCache } from '../storage/libraryCache';
+import { libraryCacheGeneration, readLibraryCache, writeLibraryCache } from '../storage/libraryCache';
 import { useAuth } from './AuthContext';
 
 type LibraryContextValue = {
@@ -19,7 +19,18 @@ type LibraryContextValue = {
 
 const LibraryContext = createContext<LibraryContextValue | null>(null);
 
+/**
+ * Une instance de l'état par session : la clé change à la connexion et à la déconnexion, donc
+ * l'état repart de zéro (liste vide, `loading` à true) sans avoir à le vider à la main, et une
+ * synchronisation de la session précédente ne peut plus rien y écrire.
+ */
 export function LibraryProvider({ children }: { children: ReactNode }) {
+  const { status, token } = useAuth();
+  const sessionKey = status === 'signedIn' && token ? token : 'signedOut';
+  return <LibrarySession key={sessionKey}>{children}</LibrarySession>;
+}
+
+function LibrarySession({ children }: { children: ReactNode }) {
   const { status, token, account, expireSession } = useAuth();
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
@@ -33,14 +44,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const cacheGeneration = libraryCacheGeneration();
     setRefreshing(true);
     try {
       const all = await fetchWholeLibrary(token, controller.signal);
+      if (controller.signal.aborted) return;
       const now = new Date().toISOString();
       setItems(all);
       setSyncedAt(now);
       setError(null);
-      if (account) await writeLibraryCache({ email: account.email, syncedAt: now, items: all });
+      if (account) await writeLibraryCache({ email: account.email, syncedAt: now, items: all }, cacheGeneration);
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') return;
       if (e instanceof ApiError && e.isAuthError) {
@@ -56,16 +69,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     }
   }, [token, account, expireSession]);
 
-  // Connexion : afficher la copie locale tout de suite, puis synchroniser.
+  // Connexion : afficher la copie locale tout de suite, puis synchroniser. À la fin de la session
+  // (démontage), la synchronisation en cours est annulée.
   useEffect(() => {
-    if (status !== 'signedIn') {
-      abortRef.current?.abort();
-      setItems([]);
-      setSyncedAt(null);
-      setError(null);
-      setLoading(true);
-      return;
-    }
+    if (status !== 'signedIn') return;
     let cancelled = false;
     (async () => {
       const cached = await readLibraryCache(account);
@@ -79,6 +86,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       cancelled = true;
+      abortRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, token]);

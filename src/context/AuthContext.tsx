@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { type Account, ApiError, fetchMe, login, logout } from '../api/client';
 import { clearLibraryCache } from '../storage/libraryCache';
@@ -21,6 +21,9 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Délai de GET /me au lancement quand aucun compte n'est enregistré (l'écran de démarrage attend). */
+const STARTUP_TIMEOUT_MS = 8_000;
+
 function deviceName(): string {
   const name = Constants.deviceName;
   return name ? `GeekCollection – ${name}` : 'GeekCollection Android';
@@ -32,15 +35,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Jeton de la session en cours, lisible sans attendre un rendu : une vérification de démarrage
+  // qui répond après une déconnexion ne doit plus rien changer.
+  const tokenRef = useRef<string | null>(null);
+
   const reset = useCallback(async () => {
+    tokenRef.current = null;
     await tokenStore.clear();
-    clearLibraryCache();
+    await clearLibraryCache();
     setToken(null);
     setAccount(null);
     setStatus('signedOut');
   }, []);
 
-  // Au lancement : jeton enregistré ? puis GET /me pour vérifier qu'il est toujours valable.
+  // Au lancement : avec un jeton et un compte enregistrés, on ouvre tout de suite la bibliothèque
+  // (copie locale) et GET /me vérifie le jeton en arrière-plan. Sans compte enregistré, on attend
+  // /me, avec un délai court pour ne pas rester bloqué sur l'écran de démarrage.
   useEffect(() => {
     (async () => {
       const saved = await tokenStore.read();
@@ -49,21 +59,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       const savedAccount = await tokenStore.readAccount();
-      try {
-        const { user } = await fetchMe(saved);
-        await tokenStore.saveAccount(user);
+      const openSession = (user: Account | null) => {
+        tokenRef.current = saved;
         setAccount(user);
         setToken(saved);
         setStatus('signedIn');
+      };
+      if (savedAccount) openSession(savedAccount);
+      // Session ouverte puis fermée (déconnexion) pendant la vérification : on ne touche à rien.
+      const superseded = () => savedAccount !== null && tokenRef.current !== saved;
+
+      try {
+        const { user } = await fetchMe(saved, savedAccount ? undefined : STARTUP_TIMEOUT_MS);
+        if (superseded()) return;
+        await tokenStore.saveAccount(user);
+        openSession(user);
       } catch (e) {
+        if (superseded()) return;
         if (e instanceof ApiError && e.isAuthError) {
           await reset();
           setNotice(e.message);
-        } else {
+        } else if (!savedAccount) {
           // Hors ligne ou serveur indisponible : on garde la session et la copie locale.
-          setAccount(savedAccount);
-          setToken(saved);
-          setStatus('signedIn');
+          openSession(null);
         }
       }
     })();
@@ -73,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await login(email.trim(), password, deviceName());
     await tokenStore.save(result.token);
     await tokenStore.saveAccount(result.user);
+    tokenRef.current = result.token;
     setNotice(null);
     setToken(result.token);
     setAccount(result.user);

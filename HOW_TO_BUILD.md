@@ -63,6 +63,23 @@ première est longue et se fait à la main avec ce guide.
 | JavaScript | intégré dans l'APK | chargé depuis le PC, rechargement à chaud |
 | Commande | `./gradlew assembleRelease` puis `adb install` | `npx expo run:android` |
 
+### En une commande
+
+Les étapes 2 à 5 ci-dessous sont regroupées dans `./install_on_phone.sh` : dépendances si besoin,
+génération de `android/` s'il manque, compilation de l'APK, installation sur le téléphone, puis
+lancement de l'application. Le script détecte aussi les erreurs courantes (téléphone absent ou non
+autorisé, version installée signée avec une autre clé).
+
+```bash
+./install_on_phone.sh                  # compile puis installe (USB)
+./install_on_phone.sh --no-build       # réinstalle l'APK déjà compilé
+./install_on_phone.sh --wifi IP:PORT   # débogage sans fil, déjà appairé avec « adb pair »
+./install_on_phone.sh --serial ID      # si plusieurs appareils sont branchés
+```
+
+Il ne lance pas `expo prebuild --clean` (étape 3) quand `android/` existe déjà : à faire à la main
+après une modification d'`app.json` ou l'ajout d'un module natif.
+
 ## 1. Préparer l'environnement
 
 Les variables sont dans `~/.zshrc` ; cette étape ne sert que si le terminal était ouvert avant leur
@@ -79,7 +96,7 @@ adb devices          # le téléphone doit apparaître avec « device »
 Seulement si `node_modules/` manque, par exemple après un `git clone` :
 
 ```bash
-cd /home/util01/GEEKCOLLECTION/geekcollection_app
+cd /home/util01/GEEKCOLLECTION/geekcollection_app_android
 npm install --legacy-peer-deps
 ```
 
@@ -112,7 +129,7 @@ Cette commande compile, installe et lance l'application en une fois. Les modific
 s'affichent aussitôt sur le téléphone :
 
 ```bash
-cd /home/util01/GEEKCOLLECTION/geekcollection_app
+cd /home/util01/GEEKCOLLECTION/geekcollection_app_android
 npx expo run:android
 ```
 
