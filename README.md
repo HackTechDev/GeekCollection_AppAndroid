@@ -4,6 +4,14 @@ Application React Native (Expo SDK 58, expo-router) qui affiche « Ma bibliothè
 [Geek Collection](https://geekcollection.metalhorreur.fr/), via l'API v1 en lecture seule
 (documentation : `../geekcollection/API.md`).
 
+<p align="center">
+  <img src="docs/screenshots/bibliotheque.png" alt="Liste « Ma bibliothèque » : recherche, tri, filtres et exemplaires avec leurs jaquettes" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/fiche-film.png" alt="Fiche d'un exemplaire : affiche, sortie, réalisateur, pays et informations sur l'exemplaire" width="300">
+</p>
+
+<p align="center"><em>À gauche, la bibliothèque (recherche, tri, filtres) ; à droite, la fiche d'un film.</em></p>
+
 ## Fonctionnalités
 
 - **Connexion** avec l'e-mail et le mot de passe du site. Seul le jeton `gc_…` est gardé, dans le
