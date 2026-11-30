@@ -17,7 +17,15 @@ import { Badge, Chip } from '../components/Chip';
 import { Cover } from '../components/Cover';
 import { useLibrary } from '../context/LibraryContext';
 import { colors, radius } from '../theme';
-import { formatDateTime, itemImage, itemTitle, normalize, searchableText } from '../utils/format';
+import {
+  formatDateTime,
+  formatRank,
+  itemFormats,
+  itemImage,
+  itemTitle,
+  normalize,
+  searchableText,
+} from '../utils/format';
 
 type SortKey = 'added' | 'title' | 'release_date';
 type StatusFilter = 'all' | 'unseen' | 'seen' | 'loaned';
@@ -68,26 +76,31 @@ export default function LibraryScreen() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const deferredSearch = useDeferredValue(search);
 
-  // Texte de recherche calculé une seule fois par exemplaire.
-  const indexed = useMemo(() => items.map((item) => ({ item, text: searchableText(item) })), [items]);
+  // Texte de recherche et supports calculés une seule fois par exemplaire.
+  const indexed = useMemo(
+    () => items.map((item) => ({ item, text: searchableText(item), formats: itemFormats(item).map((f) => f.code) })),
+    [items],
+  );
 
-  // Formats présents dans la collection, avec leur libellé reçu de l'API.
+  // Formats présents dans la collection, de VHS à 4K. Un combo DVD + Blu-ray compte dans les deux.
   const formats = useMemo(() => {
     const map = new Map<string, { label: string; count: number }>();
     for (const item of items) {
-      if (!item.format) continue;
-      const entry = map.get(item.format) ?? { label: item.format_label ?? item.format, count: 0 };
-      entry.count++;
-      map.set(item.format, entry);
+      for (const { code, label } of itemFormats(item)) {
+        const entry = map.get(code) ?? { label, count: 0 };
+        entry.count++;
+        map.set(code, entry);
+      }
     }
-    return [...map.entries()].sort((a, b) => b[1].count - a[1].count);
+    return [...map.entries()].sort((a, b) => formatRank(a[0]) - formatRank(b[0]));
   }, [items]);
 
   const visible = useMemo(() => {
     const words = normalize(deferredSearch).split(/\s+/).filter(Boolean);
     return indexed
-      .filter(({ item, text }) => {
-        if (format && item.format !== format) return false;
+      .filter(({ item, text, formats: itemCodes }) => {
+        // Un exemplaire répond au filtre dès qu'il a ce support (un combo DVD + Blu-ray répond aux deux).
+        if (format && !itemCodes.includes(format)) return false;
         if (status === 'seen' && !item.seen) return false;
         if (status === 'unseen' && item.seen) return false;
         if (status === 'loaned' && !item.loaned) return false;
@@ -241,9 +254,9 @@ const LibraryRow = memo(function LibraryRow({ item }: { item: LibraryItem }) {
           </Text>
         )}
         <View style={styles.badges}>
-          {item.format_label && (
-            <Badge label={item.format_label} color={colors.primaryDark} background={colors.primarySoft} />
-          )}
+          {itemFormats(item).map(({ code, label }) => (
+            <Badge key={code} label={label} color={colors.primaryDark} background={colors.primarySoft} />
+          ))}
           {item.packaging && item.packaging !== 'standard' && item.packaging_label && (
             <Badge label={item.packaging_label} color={colors.text} background={colors.border} />
           )}
@@ -306,5 +319,6 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
   rowOriginal: { fontSize: 13, color: colors.textMuted, fontStyle: 'italic' },
   rowSubtitle: { fontSize: 13, color: colors.textMuted },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 4 },
+  // Une seule ligne : la hauteur des lignes est fixe (getItemLayout). Les étiquettes en trop sont coupées.
+  badges: { flexDirection: 'row', flexWrap: 'nowrap', overflow: 'hidden', gap: 5, marginTop: 4 },
 });

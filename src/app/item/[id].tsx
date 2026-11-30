@@ -5,7 +5,7 @@ import { Badge } from '../../components/Chip';
 import { Cover } from '../../components/Cover';
 import { useLibrary } from '../../context/LibraryContext';
 import { colors, radius } from '../../theme';
-import { countryFlag, formatDate, formatDateTime, itemTitle } from '../../utils/format';
+import { countryFlag, formatDate, formatDateTime, itemFormats, itemTitle } from '../../utils/format';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null;
@@ -32,6 +32,7 @@ export default function ItemScreen() {
   }
 
   const movie = item.movie;
+  const formats = itemFormats(item);
   const edition = item.edition;
   const title = itemTitle(item);
   const editionLabel = [edition?.name !== title ? edition?.name : null, edition?.edition].filter(Boolean).join(' – ');
@@ -56,7 +57,9 @@ export default function ItemScreen() {
         {movie?.work_type_label && movie.work_type !== 'movie' && (
           <Badge label={movie.work_type_label} color={colors.text} background={colors.border} />
         )}
-        {item.format_label && <Badge label={item.format_label} color={colors.primaryDark} background={colors.primarySoft} />}
+        {formats.map(({ code, label }) => (
+          <Badge key={code} label={label} color={colors.primaryDark} background={colors.primarySoft} />
+        ))}
         {item.packaging_label && <Badge label={item.packaging_label} color={colors.text} background={colors.border} />}
         <Badge
           label={item.seen ? 'Vu' : 'Pas vu'}
@@ -80,7 +83,10 @@ export default function ItemScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Mon exemplaire</Text>
         <Field label="Édition" value={editionLabel || edition?.name} />
-        <Field label="Format" value={item.format_label} />
+        <Field
+          label={formats.length > 1 ? 'Formats' : 'Format'}
+          value={formats.map((f) => f.label).join(' + ') || null}
+        />
         <Field label="Boîtier" value={item.packaging_label} />
         <Field label="État" value={item.condition_label} />
         <Field label="Emplacement" value={item.location} />

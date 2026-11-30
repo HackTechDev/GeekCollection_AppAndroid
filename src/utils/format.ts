@@ -51,6 +51,44 @@ export function itemTitle(item: LibraryItem): string {
   return item.movie?.title ?? item.edition?.name ?? 'Titre inconnu';
 }
 
+/** Libellés des formats, dans l'ordre chronologique des supports (celui de l'API). */
+const FORMAT_LABELS: Record<string, string> = {
+  vhs: 'VHS',
+  laserdisc: 'LaserDisc',
+  dvd: 'DVD',
+  bluray: 'Blu-ray',
+  bluray_3d: 'Blu-ray 3D',
+  uhd_4k: '4K Ultra HD',
+};
+const FORMAT_ORDER = Object.keys(FORMAT_LABELS);
+
+export type FormatInfo = { code: string; label: string };
+
+/** Libellé d'un code de format ; un code inconnu (ajouté plus tard par l'API) s'affiche tel quel. */
+export function formatLabel(code: string, fallback?: string | null): string {
+  return FORMAT_LABELS[code] ?? fallback ?? code;
+}
+
+/** Rang chronologique d'un format, pour trier les filtres ; les codes inconnus vont à la fin. */
+export function formatRank(code: string): number {
+  const rank = FORMAT_ORDER.indexOf(code);
+  return rank === -1 ? FORMAT_ORDER.length : rank;
+}
+
+/**
+ * Tous les supports d'un exemplaire. Repli sur `format` seul quand `formats` manque (copie locale
+ * enregistrée avant l'ajout du champ, serveur plus ancien).
+ */
+export function itemFormats(item: LibraryItem): FormatInfo[] {
+  if (Array.isArray(item.formats) && item.formats.length > 0) {
+    return item.formats.map((code) => ({
+      code,
+      label: formatLabel(code, code === item.format ? item.format_label : null),
+    }));
+  }
+  return item.format ? [{ code: item.format, label: formatLabel(item.format, item.format_label) }] : [];
+}
+
 /** Image à afficher : la jaquette de l'édition, sinon l'affiche du film. */
 export function itemImage(item: LibraryItem): string | null {
   return item.edition?.cover_url ?? item.movie?.poster_url ?? null;

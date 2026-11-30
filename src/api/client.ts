@@ -35,8 +35,15 @@ export type LibraryItem = {
   id: number;
   movie: Movie | null;
   edition: Edition | null;
+  /** Meilleur support de `formats` (gardé par l'API pour les anciennes versions de l'application). */
   format: string | null;
   format_label: string | null;
+  /**
+   * Tous les supports de l'exemplaire (combo DVD + Blu-ray…), de VHS à 4K. Absent d'une copie locale
+   * enregistrée avant l'ajout du champ, ou d'un serveur plus ancien : lire via `itemFormats()`.
+   */
+  formats?: string[];
+  formats_label?: string | null;
   packaging: string | null;
   packaging_label: string | null;
   condition: string | null;
