@@ -1,5 +1,5 @@
-import { router, Stack } from 'expo-router';
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,6 +20,7 @@ import { colors, radius } from '../theme';
 import {
   formatDateTime,
   formatRank,
+  formatRelative,
   itemFormats,
   itemImage,
   itemTitle,
@@ -76,6 +77,29 @@ export default function LibraryScreen() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const deferredSearch = useDeferredValue(search);
 
+  // Filtre de format demandé par un autre écran (Statistiques › appui sur un format). « t » change à
+  // chaque appui, pour réappliquer le même format après l'avoir retiré. L'état est ajusté pendant le
+  // rendu, quand la demande change (schéma recommandé par React plutôt qu'un effet).
+  const params = useLocalSearchParams<{ format?: string; t?: string }>();
+  const request = params.format ? `${params.format}:${params.t ?? ''}` : null;
+  const [appliedRequest, setAppliedRequest] = useState<string | null>(null);
+  if (request !== appliedRequest) {
+    setAppliedRequest(request);
+    if (params.format) {
+      setFormat(params.format);
+      setStatus('all');
+      setSearch('');
+    }
+  }
+
+  // Horloge pour « synchronisée il y a 5 min », rafraîchie chaque minute. Juste après une
+  // synchronisation, syncedAt est plus récent que now : formatRelative affiche « à l'instant ».
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
   // Texte de recherche et supports calculés une seule fois par exemplaire.
   const indexed = useMemo(
     () => items.map((item) => ({ item, text: searchableText(item), formats: itemFormats(item).map((f) => f.code) })),
@@ -119,9 +143,14 @@ export default function LibraryScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable onPress={() => router.push('/account')} hitSlop={12} accessibilityLabel="Mon compte">
-              <Text style={styles.headerButton}>👤</Text>
-            </Pressable>
+            <View style={styles.headerButtons}>
+              <Pressable onPress={() => router.push('/stats')} hitSlop={12} accessibilityLabel="Statistiques">
+                <Text style={styles.headerButton}>📊</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/account')} hitSlop={12} accessibilityLabel="Mon compte">
+                <Text style={styles.headerButton}>👤</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -208,11 +237,21 @@ export default function LibraryScreen() {
             <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} />
           }
           ListHeaderComponent={
-            <Text style={styles.count}>
-              {filtered
-                ? `${visible.length} sur ${items.length} exemplaire${items.length > 1 ? 's' : ''}`
-                : `${items.length} exemplaire${items.length > 1 ? 's' : ''}`}
-            </Text>
+            // Hauteur fixe (HEADER_HEIGHT) : getItemLayout en dépend.
+            <View style={styles.listHeader}>
+              <Text style={styles.count} numberOfLines={1}>
+                {filtered
+                  ? `${visible.length} sur ${items.length} exemplaire${items.length > 1 ? 's' : ''}`
+                  : `${items.length} exemplaire${items.length > 1 ? 's' : ''}`}
+              </Text>
+              <Text style={[styles.synced, error && styles.syncedStale]} numberOfLines={1}>
+                {refreshing
+                  ? 'Synchronisation…'
+                  : syncedAt
+                    ? `${error ? '⚠ ' : ''}Synchronisée ${formatRelative(syncedAt, now)}`
+                    : 'Jamais synchronisée'}
+              </Text>
+            </View>
           }
           ListEmptyComponent={
             <View style={styles.center}>
@@ -270,6 +309,7 @@ const LibraryRow = memo(function LibraryRow({ item }: { item: LibraryItem }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  headerButtons: { flexDirection: 'row', gap: 18 },
   headerButton: { fontSize: 22, color: '#fff' },
   toolbar: {
     backgroundColor: colors.surface,
@@ -292,15 +332,18 @@ const styles = StyleSheet.create({
   chips: { gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
   banner: { backgroundColor: colors.loanedSoft, paddingHorizontal: 14, paddingVertical: 8 },
   bannerText: { color: '#92400e', fontSize: 13 },
-  count: {
+  listHeader: {
     height: HEADER_HEIGHT,
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.textMuted,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 14,
-    paddingTop: 12,
     paddingBottom: 4,
   },
+  count: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: colors.textMuted },
+  synced: { flexShrink: 1, fontSize: 12, lineHeight: 18, color: colors.textMuted, textAlign: 'right' },
+  syncedStale: { color: colors.loaned },
   center: { alignItems: 'center', justifyContent: 'center', padding: 40, gap: 12, flexGrow: 1 },
   emptyIcon: { fontSize: 40 },
   muted: { color: colors.textMuted, fontSize: 15, textAlign: 'center' },

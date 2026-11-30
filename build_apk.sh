@@ -4,13 +4,13 @@
 #
 # Usage :
 #   ./build_apk.sh               vérifie le code (TypeScript, lint) puis compile l'APK
-#   ./build_apk.sh --clean       régénère d'abord android/ (après une modification d'app.json
-#                                ou l'ajout d'un module natif)
+#   ./build_apk.sh --clean       régénère android/ de zéro (après l'ajout ou le retrait d'un
+#                                module natif ; sinon android/ est simplement mis à jour)
 #   ./build_apk.sh --no-checks   compile sans lancer le typecheck ni le lint
 #   ./build_apk.sh --help
 #
 # Résultat : android/app/build/outputs/apk/release/app-release.apk, copié aussi dans
-# dist/geekcollection-<version>.apk. Pour l'installer sur le téléphone : ./install_on_phone.sh.
+# dist/geekcollection-<version>-build<n>.apk. Pour l'installer sur le téléphone : ./install_on_phone.sh.
 # Prérequis : environnement installé par ./setup_android_env.sh. Détails : HOW_TO_BUILD.md.
 
 set -euo pipefail
@@ -107,16 +107,15 @@ step "Projet Android natif"
 if $CLEAN; then
   CI=1 npx expo prebuild --platform android --clean
   ok "android/ régénéré"
-elif [[ ! -x "$ANDROID_DIR/gradlew" ]]; then
-  warn "android/ absent : génération"
-  CI=1 npx expo prebuild --platform android
-  ok "android/ généré"
 else
-  ok "android/ présent"
-  if [[ app.json -nt "$ANDROID_DIR/build.gradle" ]]; then
-    warn "app.json est plus récent que android/ : relance avec --clean pour prendre ses changements en compte"
-  fi
+  # Toujours relancé (quelques secondes) : app.config.js calcule le versionCode depuis git, et
+  # app.json règle les architectures compilées (expo-build-properties) ; prebuild les reporte dans android/.
+  CI=1 npx expo prebuild --platform android
+  ok "android/ à jour (app.json, app.config.js)"
 fi
+BUILD_NUMBER="$(sed -nE 's/^ *versionCode +([0-9]+).*/\1/p' "$ANDROID_DIR/app/build.gradle" | head -n1)"
+ARCHS="$(sed -nE 's/^reactNativeArchitectures=(.*)/\1/p' "$ANDROID_DIR/gradle.properties" | head -n1)"
+ok "build ${BUILD_NUMBER:-?} — architectures : ${ARCHS:-toutes}"
 
 # --- Compilation ------------------------------------------------------------
 
@@ -125,7 +124,7 @@ step "Compilation de l'APK (release)"
 [[ -f "$APK" ]] || die "Compilation terminée mais APK introuvable : $APK"
 
 mkdir -p "$DIST_DIR"
-DIST_APK="$DIST_DIR/geekcollection-${VERSION:-release}.apk"
+DIST_APK="$DIST_DIR/geekcollection-${VERSION:-release}-build${BUILD_NUMBER:-0}.apk"
 cp "$APK" "$DIST_APK"
 
 ELAPSED=$((SECONDS - START))

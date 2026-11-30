@@ -26,7 +26,7 @@ détaillées sont dans `INSTALL_ANDROID_SDK.md`.
 | Nom de l'application | GeekCollection |
 | Identifiant Android | `fr.metalhorreur.geekcollection` |
 | Point d'entrée | `expo-router/entry`, écrans dans `src/app/` |
-| Configuration native | `app.json` (nom, identifiant, icônes, plugins) |
+| Configuration native | `app.json` (nom, identifiant, icônes, plugins) et `app.config.js` (numéro de build) |
 | Dossier `android/` | **généré** par `npx expo prebuild`, ignoré par git |
 
 Contrôles déjà passés :
@@ -43,8 +43,18 @@ première est longue et se fait à la main avec ce guide.
 - **Conflit `react` / `react-dom`** : une dépendance d'expo-router réclame `react-dom@19.3.1` alors
   que le projet utilise `react@19.3.0`. `npm install` échoue avec `ERESOLVE` : il faut ajouter
   `--legacy-peer-deps`. Le conflit est sans effet sur Android, qui n'utilise pas `react-dom`.
-- **Dossier `android/` généré** : il ne se modifie jamais à la main. Après un changement de
-  `app.json`, des icônes ou d'un module natif, on le régénère avec `npx expo prebuild --clean`.
+- **Dossier `android/` généré** : il ne se modifie jamais à la main. `build_apk.sh` relance
+  `npx expo prebuild` à chaque compilation pour y reporter `app.json` et `app.config.js` ; après
+  l'ajout ou le retrait d'un module natif, on le régénère de zéro avec `./build_apk.sh --clean`.
+- **Architecture** : seule `arm64-v8a` est compilée (`expo-build-properties` dans `app.json`), celle
+  de tous les téléphones récents. L'APK passe ainsi d'environ 80 Mo (quatre architectures, dont deux
+  pour émulateurs) à une fraction de cette taille. Il ne s'installe plus sur un émulateur x86 ni sur
+  un très vieux téléphone 32 bits : pour ceux-là, retirer le réglage `buildArchs`.
+- **Numéro de build** : `app.config.js` fixe le `versionCode` Android au nombre de commits
+  (`git rev-list --count HEAD`) ; il augmente donc à chaque commit, comme Android l'exige pour une mise
+  à jour. Le numéro, le commit (suivi de `+` si des modifications n'étaient pas commitées) et la date
+  de compilation s'affichent en bas de « Mon compte ». L'APK copié dans `dist/` porte le numéro :
+  `geekcollection-<version>-build<n>.apk`.
 - **JDK** : le poste a deux JDK, le 17 et le 25. Gradle et React Native demandent le **17**. C'est
   `JAVA_HOME` qui fixe la version utilisée.
 - **Signature** : l'APK de « release » est signé avec la clé de débogage que génère Expo. Il

@@ -52,9 +52,24 @@ export default function AccountScreen() {
         <Text style={styles.buttonText}>Se déconnecter</Text>
       </Pressable>
 
-      <Text style={styles.version}>GeekCollection {Constants.expoConfig?.version}</Text>
+      <Text style={styles.version}>{versionText()}</Text>
     </ScrollView>
   );
+}
+
+type BuildInfo = { number?: number; commit?: string | null; dirty?: boolean; date?: string };
+
+/** « GeekCollection 1.0.0 · build 12 (447f512) · 30 nov., 19:49 », d'après app.config.js. */
+function versionText(): string {
+  const config = Constants.expoConfig;
+  const build = (config?.extra?.build ?? {}) as BuildInfo;
+  const parts = [`GeekCollection ${config?.version ?? ''}`.trim()];
+  if (build.number) {
+    const commit = build.commit ? ` (${build.commit}${build.dirty ? '+' : ''})` : '';
+    parts.push(`build ${build.number}${commit}`);
+  }
+  if (build.date) parts.push(formatDateTime(build.date) ?? '');
+  return parts.filter(Boolean).join(' · ');
 }
 
 function Stat({ value, label }: { value: number; label: string }) {

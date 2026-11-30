@@ -32,6 +32,7 @@ function RootNavigator() {
         <Stack.Screen name="index" options={{ title: 'Ma bibliothèque' }} />
         <Stack.Screen name="item/[id]" options={{ title: '' }} />
         <Stack.Screen name="account" options={{ title: 'Mon compte' }} />
+        <Stack.Screen name="stats" options={{ title: 'Statistiques' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" options={{ headerShown: false }} />

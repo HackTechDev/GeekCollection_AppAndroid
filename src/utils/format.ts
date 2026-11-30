@@ -47,6 +47,28 @@ export function formatDateTime(value: string | null): string | null {
   return Number.isNaN(date.getTime()) ? value : dateTimeFormatter.format(date);
 }
 
+/**
+ * Temps écoulé depuis un instant, en français courant : « à l'instant », « il y a 5 min »,
+ * « il y a 2 h », « hier à 18:30 », puis la date (« 12 nov., 18:30 »).
+ */
+export function formatRelative(value: string | null, now: number = Date.now()): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  const time = date.getTime();
+  if (Number.isNaN(time)) return value;
+  const minutes = Math.floor((now - time) / 60_000);
+  if (minutes < 1) return "à l'instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24 && new Date(now).getDate() === date.getDate()) return `il y a ${hours} h`;
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (yesterday.toDateString() === date.toDateString()) {
+    return `hier à ${date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  return dateTimeFormatter.format(date);
+}
+
 export function itemTitle(item: LibraryItem): string {
   return item.movie?.title ?? item.edition?.name ?? 'Titre inconnu';
 }

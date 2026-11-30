@@ -23,12 +23,17 @@ Application React Native (Expo SDK 58, expo-router) qui affiche « Ma bibliothè
   - recherche sans accents ni majuscules dans le titre, le titre original, les réalisateurs et
     l'édition (plusieurs mots possibles) ;
   - tri : ajout récent, titre A→Z, date de sortie (films sans date en fin de liste) ;
-  - filtres : format (DVD, Blu-ray, 4K…, d'après ce que contient la collection), vus, pas vus, prêtés ;
+  - filtres : format (VHS à 4K, d'après ce que contient la collection ; un combo DVD + Blu-ray
+    répond aux deux), vus, pas vus, prêtés ;
+  - heure de la dernière synchronisation sous le compteur (« Synchronisée il y a 5 min ») ;
   - tirer vers le bas pour synchroniser.
 - **Fiche d'un exemplaire** : jaquette et affiche, titres, sortie, réalisateurs, pays (drapeaux),
   édition, format, boîtier, état, emplacement, prêt, date d'ajout, avis.
-- **Mon compte** : statistiques, synchronisation, lien vers le site, déconnexion (révoque le jeton
-  et efface la copie locale).
+- **Statistiques** (bouton 📊) : exemplaires, œuvres, prêtés, part des œuvres vues, et répartitions
+  par format, décennie, type d'œuvre, boîtier, réalisateur et année d'ajout, calculées sur la copie
+  locale (disponibles hors ligne). Un appui sur un format ouvre la liste filtrée.
+- **Mon compte** : chiffres clés, synchronisation, lien vers le site, déconnexion (révoque le jeton
+  et efface la copie locale), version et numéro de build.
 - Jeton révoqué (depuis le site, changement de mot de passe…) : retour automatique à l'écran de
   connexion.
 
@@ -45,8 +50,12 @@ Application React Native (Expo SDK 58, expo-router) qui affiche « Ma bibliothè
 | `src/app/login.tsx` | écran de connexion |
 | `src/app/index.tsx` | liste, recherche, tri, filtres |
 | `src/app/item/[id].tsx` | fiche d'un exemplaire |
-| `src/app/account.tsx` | compte et déconnexion |
-| `src/utils/format.ts` | recherche sans accents, dates, drapeaux |
+| `src/app/stats.tsx` | écran Statistiques |
+| `src/app/account.tsx` | compte, déconnexion, version |
+| `src/components/BarList.tsx` | barres horizontales des statistiques |
+| `src/utils/format.ts` | recherche sans accents, dates, temps relatif, formats, drapeaux |
+| `app.json` | configuration fixe (nom, icônes, plugins, architecture `arm64-v8a`) |
+| `app.config.js` | configuration calculée : numéro de build (`versionCode`) et commit, depuis git |
 
 ## Compiler et installer sur le téléphone
 
