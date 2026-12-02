@@ -12,6 +12,20 @@ Application React Native (Expo SDK 58, expo-router) qui affiche « Ma bibliothè
 
 <p align="center"><em>À gauche, la bibliothèque (recherche, tri, filtres) ; à droite, la fiche d'un film.</em></p>
 
+## Télécharger l'application
+
+**[⬇ Dernière version (APK)](https://github.com/HackTechDev/GeekCollection_AppAndroid/releases/latest)** :
+aucune compilation nécessaire.
+
+1. Sur le téléphone, ouvrir le lien ci-dessus et télécharger le fichier `GeekCollection-….apk`.
+2. L'ouvrir ; Android demande d'autoriser l'installation depuis le navigateur ou le gestionnaire de
+   fichiers : l'accepter pour cette fois.
+3. Se connecter avec l'e-mail et le mot de passe du site.
+
+Téléphone Android 64 bits requis (`arm64-v8a`, tous les modèles récents). Chaque version publiée
+indique son numéro de build et l'empreinte SHA-256 du fichier. L'APK est signé avec la clé de débogage
+d'Expo : une version signée plus tard avec une clé définitive demandera de désinstaller l'ancienne.
+
 ## Fonctionnalités
 
 - **Connexion** avec l'e-mail et le mot de passe du site. Seul le jeton `gc_…` est gardé, dans le
